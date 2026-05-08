@@ -1,318 +1,164 @@
-# TimeTracker – Private Dockerized Work Time Tracker
+# TimeTracker – private Zeiterfassung per Docker Compose
 
-A lightweight self-hosted web application for tracking daily work hours and monitoring weekly overtime.
+TimeTracker ist eine kleine, moderne Web-App zur privaten Arbeitszeiterfassung im lokalen Netzwerk. Sie benötigt keinen Login, speichert alle Daten persistent in SQLite und berechnet Tages-, Wochen- sowie Über-/Minusstunden auf Basis einer 40-Stunden-Woche.
 
-Designed for private use inside a local network without accounts, authentication, or cloud dependencies.
+## Funktionen
 
----
+- Großer Start-/Stopp-Button für laufende Zeiterfassung
+- Laufende Session bleibt nach Reload sichtbar und wird vom Backend erkannt
+- Tagesübersicht mit heutigen Zeitblöcken
+- Manuelle Zeitblöcke hinzufügen, bearbeiten und löschen
+- Optionale Notizen pro Zeitblock
+- Wochenübersicht Montag bis Sonntag
+- Soll-Arbeitszeit: 40 Stunden pro Woche
+- Fortschrittsbalken mit farblicher Anzeige:
+  - Gelb: unter Soll
+  - Grün: Ziel erreicht
+  - Blau/Violett: Überstunden
+- Verlauf vergangener Wochen mit Wochenarbeitszeit und Differenz
+- Responsive UI für Desktop und Smartphone
+- Zeitzone: `Europe/Berlin`
 
-# Features
-
-## Time Tracking
-
-* Large Start / Stop button
-* Track working sessions in real time
-* Persistent running session even after page reload
-* Manual editing of time entries
-* Add custom work blocks manually
-* Optional notes for entries
-
-## Daily Overview
-
-* Total hours worked today
-* List of all work sessions
-* Edit or delete entries
-
-## Weekly Overview
-
-* Monday–Friday work week
-* 40h target work time
-* Remaining hours calculation
-* Overtime calculation
-* Weekly progress bar
-
-## History
-
-* Previous weeks overview
-* Monthly statistics
-* Overtime trends
-
-## Technical Features
-
-* Docker Compose deployment
-* Persistent SQLite database
-* Responsive UI (Desktop + Mobile)
-* No login/authentication required
-* Local-first architecture
-* Europe/Berlin timezone support
-
----
-
-# Tech Stack
-
-## Frontend
-
-* React + Vite
-* Modern responsive UI
-
-## Backend
-
-* FastAPI (Python)
-
-## Database
-
-* SQLite
-
-## Containerization
-
-* Docker
-* Docker Compose
-
----
-
-# Project Structure
+## Projektstruktur
 
 ```text
-timetracker/
-│
+.
 ├── backend/
 │   ├── app/
-│   ├── requirements.txt
+│   │   ├── __init__.py
+│   │   └── main.py
 │   ├── Dockerfile
-│   └── ...
-│
+│   └── requirements.txt
 ├── frontend/
 │   ├── src/
-│   ├── package.json
+│   │   ├── main.jsx
+│   │   └── styles.css
 │   ├── Dockerfile
-│   └── ...
-│
-├── data/
-│   └── timetracker.db
-│
+│   ├── index.html
+│   ├── nginx.conf
+│   └── package.json
 ├── docker-compose.yml
-│
 └── README.md
 ```
 
----
+## Technischer Aufbau
 
-# Getting Started
+- **Backend:** FastAPI mit SQLite
+- **Frontend:** React + Vite, ausgeliefert über Nginx
+- **Persistenz:** Docker Volume `timetracker-data`
+- **Betrieb:** Docker Compose, keine externen Cloud-Dienste
 
-## Requirements
+## Installation
 
-Install:
+Voraussetzungen:
 
-* Docker
-* Docker Compose
+- Docker
+- Docker Compose Plugin (`docker compose`)
 
----
-
-# Start the Application
-
-Clone or create the project folder:
+Repository klonen oder Projektordner öffnen:
 
 ```bash
 git clone <repo-url>
-cd timetracker
+cd TimeTracker
 ```
 
-Start the containers:
+## Startbefehl
 
 ```bash
 docker compose up -d --build
 ```
 
----
-
-# Access the Application
-
-Open in browser:
+Danach ist die App lokal erreichbar unter:
 
 ```text
 http://localhost:3000
 ```
 
-Or from another device in your local network:
+## Zugriff im lokalen Netzwerk
+
+Ermittle die IP-Adresse des Hosts, auf dem Docker läuft, und öffne die App von einem anderen Gerät im selben Netzwerk:
 
 ```text
-http://<YOUR_LOCAL_IP>:3000
+http://<DEINE_LOKALE_IP>:3000
 ```
 
-Example:
+Beispiel:
 
 ```text
 http://192.168.178.25:3000
 ```
 
----
+## Persistenz der Daten
 
-# Stop the Application
+Alle Zeitblöcke werden in einer SQLite-Datenbank im Docker Volume `timetracker-data` gespeichert. Dadurch bleiben Daten erhalten bei:
+
+- Container-Neustarts
+- Image-Rebuilds
+- Host-Neustarts
+
+Die Datenbank liegt im Backend-Container unter:
+
+```text
+/data/timetracker.db
+```
+
+Das Volume wird in `docker-compose.yml` definiert:
+
+```yaml
+volumes:
+  timetracker-data:
+```
+
+> Hinweis: `docker compose down` entfernt die Daten nicht. Erst `docker compose down -v` löscht das Volume und damit die gespeicherten Zeiten.
+
+## Stoppen
 
 ```bash
 docker compose down
 ```
 
----
+## Datenmodell
 
-# Persistent Data
+Zeitblöcke werden mit folgenden Feldern gespeichert und über die API ausgegeben:
 
-All tracked time entries are stored persistently inside the SQLite database.
+- `id`
+- `start_time`
+- `end_time`
+- `duration` (berechnet in Sekunden)
+- `note`
+- `created_at`
+- `updated_at`
 
-The database is mounted through a Docker volume / bind mount, so data survives:
+Intern speichert das Backend Zeitstempel als UTC ISO-Strings und berechnet Tages- und Wochenfenster in der Zeitzone `Europe/Berlin`.
 
-* container restarts
-* image rebuilds
-* system reboots
+## API-Überblick
 
-Example storage:
+- `GET /api/health` – Healthcheck
+- `GET /api/summary` – aktive Session, Tages- und Wochenübersicht
+- `POST /api/start` – neue Session starten oder aktive Session zurückgeben
+- `POST /api/stop` – aktive Session stoppen
+- `GET /api/blocks` – Zeitblöcke auflisten
+- `POST /api/blocks` – manuellen Zeitblock erstellen
+- `PUT /api/blocks/{id}` – Zeitblock korrigieren
+- `DELETE /api/blocks/{id}` – Zeitblock löschen
+- `GET /api/history?weeks=10` – Verlauf vergangener Wochen
 
-```text
-./data/timetracker.db
+## Entwicklung ohne Docker
+
+Backend:
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+DATABASE_PATH=./timetracker.db uvicorn app.main:app --reload
 ```
 
----
+Frontend:
 
-# Weekly Work Logic
-
-## Default Work Week
-
-* Monday → Friday
-* Saturday/Sunday excluded
-
-## Default Weekly Target
-
-```text
-40 hours
+```bash
+cd frontend
+npm install
+VITE_API_BASE=http://localhost:8000/api npm run dev
 ```
-
-## Overtime Calculation
-
-Examples:
-
-| Worked Hours | Result        |
-| ------------ | ------------- |
-| 35h          | -5h remaining |
-| 40h          | Goal reached  |
-| 46h          | +6h overtime  |
-
----
-
-# UI Concept
-
-## Dashboard
-
-* Large central Start/Stop button
-* Live timer display
-* Current session status
-* Weekly progress visualization
-
-## Color Indicators
-
-* Yellow → below target
-* Green → target reached
-* Blue/Violet → overtime
-
----
-
-# Example Workflow
-
-## Start Working
-
-Click:
-
-```text
-Start
-```
-
-Timer begins immediately.
-
----
-
-## Stop Working
-
-Click:
-
-```text
-Stop
-```
-
-Session is automatically saved.
-
----
-
-## Review Week
-
-Open weekly dashboard to see:
-
-* worked hours
-* remaining hours
-* overtime balance
-
----
-
-# Environment Variables
-
-Optional `.env` example:
-
-```env
-TZ=Europe/Berlin
-```
-
----
-
-# Example Docker Compose
-
-```yaml
-version: "3.9"
-
-services:
-  backend:
-    build: ./backend
-    container_name: timetracker-backend
-    volumes:
-      - ./data:/data
-    environment:
-      - TZ=Europe/Berlin
-    ports:
-      - "8000:8000"
-
-  frontend:
-    build: ./frontend
-    container_name: timetracker-frontend
-    ports:
-      - "3000:3000"
-    depends_on:
-      - backend
-```
-
----
-
-# Future Ideas
-
-Optional future extensions:
-
-* Export to CSV
-* Vacation/sick-day tracking
-* Custom target hours
-* Dark mode
-* Break tracking
-* Charts/statistics
-* Automatic backups
-* PWA/mobile app support
-
----
-
-# Design Philosophy
-
-This project intentionally avoids unnecessary complexity.
-
-No:
-
-* user accounts
-* cloud synchronization
-* enterprise architecture
-* external dependencies
-
-Goal:
-A fast, reliable, self-hosted time tracker for private everyday use.
