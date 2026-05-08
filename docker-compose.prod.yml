@@ -1,0 +1,16 @@
+services:
+  timetracker:
+    image: ${TIMETRACKER_IMAGE:-quay.io/your-namespace/timetracker:latest}
+    container_name: timetracker
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Europe/Berlin
+      APP_TIMEZONE: Europe/Berlin
+      DATABASE_PATH: /data/timetracker.db
+    volumes:
+      - timetracker-data:/data
+    restart: unless-stopped
+
+volumes:
+  timetracker-data:

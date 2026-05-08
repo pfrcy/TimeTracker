@@ -1,3 +1,5 @@
+# Development setup: builds separate backend and frontend images locally.
+# Production deployments should use docker-compose.prod.yml with a prebuilt image.
 services:
   backend:
     build:
