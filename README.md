@@ -226,7 +226,7 @@ Frontend:
 
 ```bash
 cd frontend
-npm install
+npm ci
 VITE_API_BASE=http://localhost:8000/api npm run dev
 ```
 

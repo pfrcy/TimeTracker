@@ -9,7 +9,7 @@ from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -315,8 +315,8 @@ def update_block(block_id: str, payload: TimeBlockUpdate) -> TimeBlockResponse:
         return row_to_block(updated)
 
 
-@app.delete("/api/blocks/{block_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_block(block_id: str) -> None:
+@app.delete("/api/blocks/{block_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response, response_model=None)
+def delete_block(block_id: str):
     with get_db() as conn:
         result = conn.execute("DELETE FROM time_blocks WHERE id = ?", (block_id,))
         if result.rowcount == 0:
