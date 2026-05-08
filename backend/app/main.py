@@ -9,13 +9,16 @@ from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 APP_TZ = ZoneInfo(os.getenv("APP_TIMEZONE", "Europe/Berlin"))
 WEEKLY_TARGET_SECONDS = 40 * 60 * 60
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", "/data/timetracker.db"))
+FRONTEND_DIST_DIR = Path(os.getenv("FRONTEND_DIST_DIR", "/app/frontend-dist"))
 
 app = FastAPI(title="TimeTracker API", version="1.0.0")
 app.add_middleware(
@@ -312,8 +315,8 @@ def update_block(block_id: str, payload: TimeBlockUpdate) -> TimeBlockResponse:
         return row_to_block(updated)
 
 
-@app.delete("/api/blocks/{block_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_block(block_id: str) -> None:
+@app.delete("/api/blocks/{block_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response, response_model=None)
+def delete_block(block_id: str):
     with get_db() as conn:
         result = conn.execute("DELETE FROM time_blocks WHERE id = ?", (block_id,))
         if result.rowcount == 0:
@@ -330,3 +333,30 @@ def history(weeks: int = Query(default=8, ge=1, le=52)) -> dict[str, Any]:
             day = current_monday - timedelta(days=7 * index)
             items.append(summarize_week(conn, day))
         return {"weeks": items}
+
+if (FRONTEND_DIST_DIR / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST_DIR / "assets"), name="assets")
+
+
+def frontend_index() -> FileResponse:
+    index_file = FRONTEND_DIST_DIR / "index.html"
+    if not index_file.exists():
+        raise HTTPException(status_code=404, detail="Frontend build not found")
+    return FileResponse(index_file)
+
+
+@app.get("/", include_in_schema=False)
+def serve_frontend_root() -> FileResponse:
+    return frontend_index()
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def serve_spa_fallback(path: str) -> FileResponse:
+    if path.startswith("api/"):
+        raise HTTPException(status_code=404, detail="Not found")
+
+    frontend_root = FRONTEND_DIST_DIR.resolve()
+    requested_file = (frontend_root / path).resolve()
+    if requested_file.is_file() and requested_file.is_relative_to(frontend_root):
+        return FileResponse(requested_file)
+    return frontend_index()
