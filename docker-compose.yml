@@ -2,6 +2,7 @@
 # Production deployments should use docker-compose.prod.yml with a prebuilt image.
 services:
   backend:
+    image: hashgern/timetracker-backend:latest
     build:
       context: ./backend
     container_name: timetracker-backend
@@ -18,6 +19,7 @@ services:
       retries: 3
 
   frontend:
+    image: hashgern/timetracker-frontend:latest
     build:
       context: ./frontend
     container_name: timetracker-frontend
