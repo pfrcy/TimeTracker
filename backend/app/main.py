@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -46,6 +47,17 @@ def parse_datetime(value: str | datetime) -> datetime:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=APP_TZ)
     return parsed.astimezone(timezone.utc)
+
+
+def parse_date_param(value: str | None) -> date:
+    if not value:
+        raise HTTPException(status_code=422, detail="date query parameter is required in YYYY-MM-DD format")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise HTTPException(status_code=422, detail="date must be in YYYY-MM-DD format")
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="date must be in YYYY-MM-DD format") from exc
 
 
 def local_date(value: datetime | None = None):
@@ -223,14 +235,32 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/summary")
-def summary() -> dict[str, Any]:
+def summary(date: str | None = Query(default=None)) -> dict[str, Any]:
+    selected_date = parse_date_param(date) if date is not None else None
     with get_db() as conn:
         active = active_row(conn)
-        return {
+        payload = {
             "active_block": row_to_block(active) if active else None,
             "today": summarize_day(conn, local_date()),
-            "week": summarize_week(conn),
+            "week": summarize_week(conn, selected_date),
         }
+        if selected_date is not None:
+            payload["selected_day"] = summarize_day(conn, selected_date)
+        return payload
+
+
+@app.get("/api/day")
+def day_summary(date: str | None = Query(default=None)) -> dict[str, Any]:
+    requested_date = parse_date_param(date)
+    with get_db() as conn:
+        return summarize_day(conn, requested_date)
+
+
+@app.get("/api/week")
+def week_summary(date: str | None = Query(default=None)) -> dict[str, Any]:
+    requested_date = parse_date_param(date)
+    with get_db() as conn:
+        return summarize_week(conn, requested_date)
 
 
 @app.post("/api/start", response_model=TimeBlockResponse, status_code=status.HTTP_201_CREATED)
