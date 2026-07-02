@@ -153,12 +153,6 @@ docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-Bei Verwendung von `TIMETRACKER_IMAGE`:
-
-```bash
-TIMETRACKER_IMAGE=quay.io/<namespace>/timetracker:latest docker compose -f docker-compose.prod.yml pull
-TIMETRACKER_IMAGE=quay.io/<namespace>/timetracker:latest docker compose -f docker-compose.prod.yml up -d
-```
 
 ## Backup der SQLite-Datenbank
 
